@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReferralTree - Simple Referral Tracking SaaS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .tree-line {
+            border-left: 2px dashed #cbd5e1;
+        }
+        .copy-feedback {
+            animation: fadeOut 2s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-sitemap text-indigo-600 text-2xl mr-3"></i>
+                    <span class="font-bold text-xl text-gray-900">ReferralTree</span>
+                    <span class="ml-2 px-2 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">MVP</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="companyBadge" class="hidden">
+                        <span class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-medium">
+                            <i class="fas fa-building mr-1"></i><span id="companyName"></span>
+                        </span>
+                    </div>
+                    <div id="userInfo" class="hidden items-center space-x-3">
+                        <span class="text-sm text-gray-600">Welcome, <span id="userName" class="font-medium"></span></span>
+                        <span id="roleBadge" class="hidden px-2 py-1 bg-amber-100 text-amber-700 text-xs rounded-full font-medium">
+                            <i class="fas fa-crown mr-1"></i>Boss
+                        </span>
+                        <button onclick="logout()" class="text-sm text-red-600 hover:text-red-800">
+                            <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Auth Section -->
+        <div id="authSection" class="max-w-md mx-auto">
+            <!-- Tabs -->
+            <div class="flex mb-6 bg-white rounded-lg shadow-sm p-1">
+                <button onclick="showTab('login')" id="loginTab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-indigo-600 text-white">
+                    Login
+                </button>
+                <button onclick="showTab('register')" id="registerTab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100">
+                    Join Company
+                </button>
+                <button onclick="showTab('newCompany')" id="newCompanyTab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100">
+                    New Company
+                </button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="loginForm" class="bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-6">Sign In</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="loginEmail" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="you@example.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="loginPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="••••••••">
+                    </div>
+                    <button onclick="login()" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors font-medium">
+                        Sign In
+                    </button>
+                </div>
+                <div class="mt-4 p-3 bg-blue-50 rounded-lg">
+                    <p class="text-xs text-blue-800"><strong>Demo accounts:</strong></p>
+                    <p class="text-xs text-blue-700 mt-1">admin@acme.com (Boss) / user1@acme.com / user2@acme.com</p>
+                    <p class="text-xs text-blue-600">(any password works)</p>
+                </div>
+            </div>
+
+            <!-- Register Form (Join Existing Company) -->
+            <div id="registerForm" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Join a Company</h2>
+                <p class="text-gray-500 text-sm mb-4">Join an existing company through a referral link or code</p>
+                <div id="referralBadge" class="hidden mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <p class="text-sm text-green-800">
+                        <i class="fas fa-gift mr-2"></i>Referred by: <span id="referrerName" class="font-semibold"></span>
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Company</label>
+                        <select id="registerTenant" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="registerName" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="registerEmail" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="you@example.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="registerPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="••••••••">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Referral Code <span class="text-red-500">*</span></label>
+                        <input type="text" id="registerRefCode" oninput="validateReferralCode()" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="ABC12345">
+                        <p id="refCodeStatus" class="text-sm mt-1 hidden"></p>
+                        <p class="text-xs text-gray-500 mt-1">Get a referral code from someone in the company</p>
+                    </div>
+                    <button onclick="register()" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors font-medium">
+                        Join Company
+                    </button>
+                </div>
+            </div>
+
+            <!-- New Company Registration Form -->
+            <div id="newCompanyForm" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Register New Company</h2>
+                <p class="text-gray-500 text-sm mb-4">Create your company and become the boss (root admin)</p>
+                <div class="space-y-4">
+                    <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                        <h3 class="font-semibold text-purple-900 mb-2"><i class="fas fa-building mr-2"></i>Company Details</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-purple-800 mb-1">Company Name</label>
+                                <input type="text" id="companyNameInput" class="w-full px-4 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500" placeholder="My Awesome Company">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                        <h3 class="font-semibold text-amber-900 mb-2"><i class="fas fa-crown mr-2"></i>Boss Account (You)</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-amber-800 mb-1">Your Full Name</label>
+                                <input type="text" id="bossName" class="w-full px-4 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="John Smith">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-amber-800 mb-1">Your Email</label>
+                                <input type="email" id="bossEmail" class="w-full px-4 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="boss@company.com">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-amber-800 mb-1">Password</label>
+                                <input type="password" id="bossPassword" class="w-full px-4 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="••••••••">
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="registerCompany()" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 px-4 rounded-lg hover:from-purple-700 hover:to-indigo-700 transition-colors font-medium">
+                        <i class="fas fa-rocket mr-2"></i>Create Company & Start Inviting
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Section -->
+        <div id="dashboardSection" class="hidden">
+            <!-- Dashboard Tabs -->
+            <div class="flex space-x-4 mb-6">
+                <button onclick="showDashboardTab('user')" id="userDashTab" class="px-6 py-3 rounded-lg font-medium transition-colors bg-indigo-600 text-white">
+                    <i class="fas fa-user mr-2"></i>My Dashboard
+                </button>
+                <button onclick="showDashboardTab('company')" id="companyDashTab" class="px-6 py-3 rounded-lg font-medium transition-colors bg-white text-gray-600 hover:bg-gray-100 shadow-sm">
+                    <i class="fas fa-building mr-2"></i>Company View
+                </button>
+            </div>
+
+            <!-- User Dashboard -->
+            <div id="userDashboard">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Referral Link Card -->
+                    <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                            <i class="fas fa-link text-indigo-600 mr-2"></i>My Referral Link
+                        </h3>
+                        <div class="flex items-center space-x-3">
+                            <input type="text" id="referralLink" readonly class="flex-1 px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg text-sm text-gray-700">
+                            <button onclick="copyReferralLink()" class="px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                        <p id="copyFeedback" class="hidden text-sm text-green-600 mt-2">
+                            <i class="fas fa-check mr-1"></i>Copied to clipboard!
+                        </p>
+                        <div class="mt-4 p-4 bg-indigo-50 rounded-lg">
+                            <p class="text-sm text-indigo-800">
+                                <strong>Your Referral Code:</strong> <span id="myRefCode" class="font-mono bg-white px-2 py-1 rounded"></span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Stats Card -->
+                    <div class="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-xl shadow-lg p-6 text-white">
+                        <h3 class="text-lg font-semibold mb-4">
+                            <i class="fas fa-chart-line mr-2"></i>My Stats
+                        </h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-indigo-200">Direct Referrals</span>
+                                <span id="directCount" class="text-3xl font-bold">0</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-indigo-200">Total Team Size</span>
+                                <span id="teamCount" class="text-3xl font-bold">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Direct Referrals List -->
+                <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                        <i class="fas fa-users text-indigo-600 mr-2"></i>People I Invited (Direct Children)
+                    </h3>
+                    <div id="directReferralsList" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- My Hierarchy Path -->
+                <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                        <i class="fas fa-route text-indigo-600 mr-2"></i>My Hierarchy Path
+                    </h3>
+                    <div id="hierarchyPath" class="flex items-center flex-wrap gap-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Company Dashboard -->
+            <div id="companyDashboard" class="hidden">
+                <!-- Company Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white rounded-xl shadow-lg p-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500">Total Members</p>
+                                <p id="totalMembers" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                            <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-users text-blue-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500">Root Members</p>
+                                <p id="rootMembers" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                            <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-crown text-purple-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500">Max Depth</p>
+                                <p id="maxDepth" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                            <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-layer-group text-green-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500">Avg Team Size</p>
+                                <p id="avgTeamSize" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                            <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-chart-bar text-amber-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tree View -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            <i class="fas fa-sitemap text-indigo-600 mr-2"></i>Company Referral Tree
+                        </h3>
+                        <div class="flex items-center space-x-3">
+                            <input type="text" id="treeSearch" onkeyup="filterTree()" placeholder="Filter by name..." class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <button onclick="expandAll()" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm">
+                                <i class="fas fa-expand-alt mr-1"></i>Expand All
+                            </button>
+                            <button onclick="collapseAll()" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm">
+                                <i class="fas fa-compress-alt mr-1"></i>Collapse All
+                            </button>
+                        </div>
+                    </div>
+                    <div id="treeView" class="space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Members Table -->
+                <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                        <i class="fas fa-table text-indigo-600 mr-2"></i>All Company Members
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Member</th>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Email</th>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Referral Code</th>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Referred By</th>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Team Size</th>
+                                    <th class="px-4 py-3 text-left font-medium text-gray-700">Joined</th>
+                                </tr>
+                            </thead>
+                            <tbody id="membersTable" class="divide-y divide-gray-200">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 hidden transform transition-all duration-300 translate-y-10 opacity-0">
+        <div id="toastContainer" class="bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-2">
+            <i id="toastIcon" class="fas fa-check-circle"></i>
+            <span id="toastMessage"></span>
+        </div>
+    </div>
+
+    <script>
+        // ============ SUPABASE CONFIGURATION ============
+        // TODO: Replace these with your actual Supabase project credentials
+        const SUPABASE_URL = 'https://eikrbebknojvskcuekzi.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVpa3JiZWJrbm9qdnNrY3Vla3ppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3NTI4NjMsImV4cCI6MjA3ODMyODg2M30.4S9eAR93wpPgciJQYPeifHtb1ZbVo1mBRA9bfphkn0s';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentUser = null;
+
+        // ============ UTILITY FUNCTIONS ============
+        function generateReferralCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let code = '';
+            for (let i = 0; i < 8; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function generateSlug(name) {
+            return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        }
+
+        async function getUserProfile(userId) {
+            const { data, error } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', userId)
+                .single();
+            return data;
+        }
+
+        async function getUserByReferralCode(code) {
+            if (!code) return null;
+            const { data, error } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('referral_code', code.toUpperCase())
+                .single();
+            return data;
+        }
+
+        async function getTenantById(id) {
+            const { data, error } = await supabase
+                .from('tenants')
+                .select('*')
+                .eq('id', id)
+                .single();
+            return data;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastContainer = document.getElementById('toastContainer');
+            const toastIcon = document.getElementById('toastIcon');
+            
+            toastMessage.textContent = message;
+            
+            if (type === 'success') {
+                toastContainer.className = 'bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-2';
+                toastIcon.className = 'fas fa-check-circle';
+            } else if (type === 'error') {
+                toastContainer.className = 'bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-2';
+                toastIcon.className = 'fas fa-times-circle';
+            } else if (type === 'info') {
+                toastContainer.className = 'bg-blue-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-2';
+                toastIcon.className = 'fas fa-info-circle';
+            }
+            
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        // ============ AUTH FUNCTIONS ============
+        function showTab(tab) {
+            const tabs = ['login', 'register', 'newCompany'];
+            tabs.forEach(t => {
+                const tabBtn = document.getElementById(t + 'Tab');
+                const form = document.getElementById(t + 'Form');
+                
+                if (t === tab) {
+                    tabBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-indigo-600 text-white';
+                    form.classList.remove('hidden');
+                } else {
+                    tabBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:bg-gray-100';
+                    form.classList.add('hidden');
+                }
+            });
+        }
+
+        async function validateReferralCode() {
+            const refCode = document.getElementById('registerRefCode').value.trim();
+            const status = document.getElementById('refCodeStatus');
+            const badge = document.getElementById('referralBadge');
+            const referrerName = document.getElementById('referrerName');
+            const tenantSelect = document.getElementById('registerTenant');
+
+            if (!refCode) {
+                status.classList.add('hidden');
+                badge.classList.add('hidden');
+                return;
+            }
+
+            const referrer = await getUserByReferralCode(refCode);
+            
+            if (referrer) {
+                status.classList.remove('hidden');
+                status.className = 'text-sm mt-1 text-green-600';
+                status.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Valid code! You will be referred by ' + referrer.name;
+                badge.classList.remove('hidden');
+                referrerName.textContent = referrer.name;
+                tenantSelect.value = referrer.tenant_id;
+                // Lock the tenant select
+                tenantSelect.disabled = true;
+            } else {
+                status.classList.remove('hidden');
+                status.className = 'text-sm mt-1 text-red-600';
+                status.innerHTML = '<i class="fas fa-times-circle mr-1"></i>Invalid referral code';
+                badge.classList.add('hidden');
+                tenantSelect.disabled = false;
+            }
+        }
+
+        async function login() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            
+            if (!email || !password) {
+                showToast('Please enter email and password', 'error');
+                return;
+            }
+            
+            try {
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email,
+                    password: password
+                });
+
+                if (error) throw error;
+
+                // Fetch profile
+                const profile = await getUserProfile(data.user.id);
+                if (!profile) {
+                    throw new Error('Profile not found');
+                }
+
+                currentUser = profile;
+                showDashboard();
+                showToast('Welcome back, ' + profile.name + '!');
+
+            } catch (error) {
+                console.error(error);
+                showToast(error.message || 'Login failed', 'error');
+            }
+        }
+
+        async function register() {
+            const tenantId = document.getElementById('registerTenant').value;
+            const name = document.getElementById('registerName').value.trim();
+            const email = document.getElementById('registerEmail').value.trim();
+            const password = document.getElementById('registerPassword').value.trim();
+            const refCode = document.getElementById('registerRefCode').value.trim();
+
+            if (!name || !email || !password) {
+                showToast('Please fill in all required fields', 'error');
+                return;
+            }
+
+            if (!refCode) {
+                showToast('Referral code is required to join a company', 'error');
+                return;
+            }
+
+            try {
+                // 1. Verify referrer
+                const referrer = await getUserByReferralCode(refCode);
+                if (!referrer) throw new Error('Invalid referral code');
+                if (referrer.tenant_id !== tenantId) throw new Error('Referral code belongs to a different company');
+
+                const parentId = referrer.id;
+                // Construct path: parent's path + '/' + new user's ID
+                // NOTE: We don't have the new user ID yet. 
+                // Strategy: Use a placeholder or UUID if we could gen it client side?
+                // Better: The trigger can't easily know the ID before INSERT.
+                // Workaround: For this MVP, we will keep the path logic simple or update it later.
+                // Actually, Supabase Auth ID is the user ID.
+                // We can't predict it perfectly unless we use a library to generate UUIDs client side 
+                // BUT Supabase Auth handles the ID generation.
+                
+                // Let's use a simpler path strategy for MVP if we use Triggers:
+                // The Trigger has access to 'new.id'. 
+                // We can pass the PARENT path in metadata, and let the trigger append new.id.
+                
+                const parentPath = referrer.path;
+                const newRefCode = generateReferralCode();
+
+                // 2. Create Auth User with Metadata
+                // The trigger 'handle_new_user' will take care of creating the profile row.
+                const { data: authData, error: authError } = await supabase.auth.signUp({
+                    email: email,
+                    password: password,
+                    options: {
+                        data: {
+                            name: name,
+                            tenant_id: tenantId,
+                            referral_code: newRefCode,
+                            parent_id: parentId,
+                            parent_path_prefix: parentPath, // Helper for trigger
+                            // We need to constructing the full path in the trigger or here?
+                            // We can't construct full path here because we don't have ID.
+                            // let's pass the parent path and let logic handle it. 
+                            // Wait, my previous trigger SQL just takes 'path' from metadata.
+                            // I should update the trigger logic or update the 'path' after creation?
+                            // Let's try to update the profile 'path' after login if needed, OR 
+                            // simplify: Update the Trigger to build the path.
+                            
+                            // REVISION: I will update the trigger SQL to build the path.
+                            // For now, let's pass what we can.
+                            path: 'PENDING', // Placeholder, we will need to fix this.
+                            is_boss: false
+                        }
+                    }
+                });
+
+                if (authError) throw authError;
+                
+                // If email confirmation is on, session might be null.
+                if (!authData.session) {
+                     showToast('Registration successful! Please check your email to confirm your account.', 'info');
+                     return;
+                }
+
+                const userId = authData.user.id;
+                
+                // 3. Fix the path (Since we couldn't predict ID)
+                // Now we have ID.
+                const realPath = parentPath + '/' + userId;
+                await supabase.from('profiles').update({ path: realPath }).eq('id', userId);
+
+                // 4. Login / Set State
+                currentUser = await getUserProfile(userId);
+                
+                // Clear URL params
+                window.history.replaceState({}, document.title, window.location.pathname);
+                
+                showDashboard();
+                showToast('Welcome! You were referred by ' + referrer.name);
+
+            } catch (error) {
+                console.error(error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function registerCompany() {
+            const companyName = document.getElementById('companyNameInput').value.trim();
+            const bossName = document.getElementById('bossName').value.trim();
+            const bossEmail = document.getElementById('bossEmail').value.trim();
+            const bossPassword = document.getElementById('bossPassword').value.trim();
+
+            if (!companyName || !bossName || !bossEmail || !bossPassword) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                // 1. Create Tenant
+                const slug = generateSlug(companyName);
+                const { data: tenantData, error: tenantError } = await supabase
+                    .from('tenants')
+                    .insert([{ name: companyName, slug: slug }])
+                    .select()
+                    .single();
+
+                if (tenantError) throw tenantError;
+                const tenantId = tenantData.id;
+
+                const newRefCode = generateReferralCode();
+
+                // 2. Create Auth User (Boss)
+                // Trigger will create profile.
+                const { data: authData, error: authError } = await supabase.auth.signUp({
+                    email: bossEmail,
+                    password: bossPassword,
+                    options: {
+                        data: {
+                            name: bossName,
+                            tenant_id: tenantId,
+                            referral_code: newRefCode,
+                            parent_id: null,
+                            path: 'PENDING', // Will update
+                            is_boss: true
+                        }
+                    }
+                });
+
+                if (authError) throw authError;
+                
+                if (!authData.session) {
+                    showToast('Company created! Please check email to confirm account.', 'info');
+                    return;
+                }
+
+                const userId = authData.user.id;
+                
+                // 3. Update Path (Boss path is just their ID)
+                await supabase.from('profiles').update({ path: userId }).eq('id', userId);
+
+                currentUser = await getUserProfile(userId);
+                
+                // Update tenant dropdowns
+                populateTenantDropdowns();
+
+                showDashboard();
+                showToast('Company "' + companyName + '" created! You are now the boss.');
+
+            } catch (error) {
+                console.error(error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            currentUser = null;
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('userInfo').classList.add('hidden');
+            document.getElementById('companyBadge').classList.add('hidden');
+            document.getElementById('roleBadge').classList.add('hidden');
+            
+            // Clear fields
+            const inputs = document.querySelectorAll('input');
+            inputs.forEach(input => input.value = '');
+            document.getElementById('referralBadge').classList.add('hidden');
+            document.getElementById('refCodeStatus').classList.add('hidden');
+            
+            showTab('login');
+        }
+
+        // ============ DASHBOARD FUNCTIONS ============
+        async function showDashboard() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('dashboardSection').classList.remove('hidden');
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('userInfo').classList.add('flex');
+            document.getElementById('userName').textContent = currentUser.name;
+
+            // Show company badge
+            const tenant = await getTenantById(currentUser.tenant_id);
+            document.getElementById('companyBadge').classList.remove('hidden');
+            document.getElementById('companyName').textContent = tenant.name;
+
+            // Show boss badge
+            if (currentUser.is_boss) {
+                document.getElementById('roleBadge').classList.remove('hidden');
+            } else {
+                document.getElementById('roleBadge').classList.add('hidden');
+            }
+
+            await renderUserDashboard();
+            await renderCompanyDashboard();
+        }
+
+        function showDashboardTab(tab) {
+            const tabs = ['user', 'company'];
+            tabs.forEach(t => {
+                const tabBtn = document.getElementById(t + 'DashTab');
+                const panel = document.getElementById(t + 'Dashboard');
+                
+                if (t === tab) {
+                    tabBtn.className = 'px-6 py-3 rounded-lg font-medium transition-colors bg-indigo-600 text-white';
+                    panel.classList.remove('hidden');
+                } else {
+                    tabBtn.className = 'px-6 py-3 rounded-lg font-medium transition-colors bg-white text-gray-600 hover:bg-gray-100 shadow-sm';
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        async function renderUserDashboard() {
+            // Referral link
+            const baseUrl = window.location.origin + window.location.pathname;
+            const refLink = `${baseUrl}?ref=${currentUser.referral_code}`;
+            document.getElementById('referralLink').value = refLink;
+            document.getElementById('myRefCode').textContent = currentUser.referral_code;
+
+            // Fetch Stats
+            // Direct Children
+            const { data: directChildren } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('parent_id', currentUser.id);
+
+            // All Descendants
+            // We use the 'path' column. LIKE search.
+            // path like 'currentUser.path/%'
+            const { data: allDescendants } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('tenant_id', currentUser.tenant_id)
+                .like('path', currentUser.path + '/%');
+
+            document.getElementById('directCount').textContent = directChildren ? directChildren.length : 0;
+            document.getElementById('teamCount').textContent = allDescendants ? allDescendants.length : 0;
+
+            // Direct referrals list
+            const listContainer = document.getElementById('directReferralsList');
+            if (!directChildren || directChildren.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-user-plus text-4xl mb-3"></i>
+                        <p>No referrals yet. Share your link to invite people!</p>
+                    </div>
+                `;
+            } else {
+                // We need to fetch descendant counts for each child to show "Their team size"
+                // This is an N+1 query problem in a loop, but fine for MVP small scale.
+                const childrenWithCounts = await Promise.all(directChildren.map(async (child) => {
+                    const { count } = await supabase
+                        .from('profiles')
+                        .select('*', { count: 'exact', head: true })
+                        .like('path', child.path + '/%');
+                    return { ...child, teamSize: count };
+                }));
+
+                listContainer.innerHTML = childrenWithCounts.map(child => `
+                    <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center">
+                                <span class="text-indigo-600 font-medium">${child.name.charAt(0)}</span>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-900">${child.name}</p>
+                                <p class="text-sm text-gray-500">${child.email}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-500">Their team size</p>
+                            <p class="font-semibold text-indigo-600">${child.teamSize}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Hierarchy path
+            const pathIds = currentUser.path.split('/');
+            // Fetch all users in the path
+            const { data: pathUsers } = await supabase
+                .from('profiles')
+                .select('*')
+                .in('id', pathIds);
+            
+            // Sort them by path length to ensure order
+            if (pathUsers) {
+                const sortedPathUsers = pathIds.map(id => pathUsers.find(u => u.id === id)).filter(Boolean);
+                
+                const pathContainer = document.getElementById('hierarchyPath');
+                pathContainer.innerHTML = sortedPathUsers.map((user, index) => {
+                    const isLast = index === sortedPathUsers.length - 1;
+                    const isBoss = user.is_boss;
+                    return `
+                        <span class="px-3 py-1 ${isLast ? 'bg-indigo-600 text-white' : isBoss ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-700'} rounded-full text-sm flex items-center">
+                            ${isBoss ? '<i class="fas fa-crown mr-1 text-xs"></i>' : ''}
+                            ${user.name}
+                        </span>
+                        ${!isLast ? '<i class="fas fa-chevron-right text-gray-400"></i>' : ''}
+                    `;
+                }).join('');
+            }
+        }
+
+        async function renderCompanyDashboard() {
+            const tenantId = currentUser.tenant_id;
+            
+            // Fetch all tenant users (Caution: Scale limit here, but OK for MVP)
+            const { data: tenantUsers } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('tenant_id', tenantId)
+                .order('created_at', { ascending: true });
+
+            if (!tenantUsers) return;
+
+            const rootUsers = tenantUsers.filter(u => u.parent_id === null);
+            
+            // Stats
+            document.getElementById('totalMembers').textContent = tenantUsers.length;
+            document.getElementById('rootMembers').textContent = rootUsers.length;
+            
+            let maxDepth = 0;
+            tenantUsers.forEach(u => {
+                const depth = u.path.split('/').length;
+                if (depth > maxDepth) maxDepth = depth;
+            });
+            document.getElementById('maxDepth').textContent = maxDepth;
+            
+            // Avg Team Size
+            const usersWithChildren = tenantUsers.filter(u => tenantUsers.some(child => child.parent_id === u.id));
+            let avgTeam = 0;
+            if (usersWithChildren.length > 0) {
+                let totalDescendants = 0;
+                usersWithChildren.forEach(u => {
+                    // Count descendants
+                     const desc = tenantUsers.filter(d => d.path.startsWith(u.path + '/') && d.id !== u.id).length;
+                     totalDescendants += desc;
+                });
+                avgTeam = Math.round(totalDescendants / usersWithChildren.length * 10) / 10;
+            }
+            document.getElementById('avgTeamSize').textContent = avgTeam;
+
+            // Helper to build tree HTML recursively
+            function buildTreeHtml(user, depth) {
+                const children = tenantUsers.filter(u => u.parent_id === user.id);
+                const hasChildren = children.length > 0;
+                const descendantsCount = tenantUsers.filter(d => d.path.startsWith(user.path + '/') && d.id !== user.id).length;
+                
+                return `
+                    <div class="tree-node" data-user-name="${user.name.toLowerCase()}">
+                        <div class="flex items-center p-3 hover:bg-gray-50 rounded-lg ${depth > 0 ? 'ml-' + (depth * 6) : ''}">
+                            ${hasChildren ? `
+                                <button onclick="toggleNode(this)" class="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-gray-600 mr-2">
+                                    <i class="fas fa-chevron-down text-xs"></i>
+                                </button>
+                            ` : '<span class="w-6 mr-2"></span>'}
+                            <div class="w-8 h-8 ${user.is_boss ? 'bg-amber-100' : 'bg-indigo-100'} rounded-full flex items-center justify-center mr-3">
+                                <span class="${user.is_boss ? 'text-amber-600' : 'text-indigo-600'} font-medium text-sm">
+                                    ${user.is_boss ? '<i class="fas fa-crown text-xs"></i>' : user.name.charAt(0)}
+                                </span>
+                            </div>
+                            <div class="flex-1">
+                                <p class="font-medium text-gray-900 flex items-center">
+                                    ${user.name}
+                                    ${user.is_boss ? '<span class="ml-2 text-xs text-amber-600">(Boss)</span>' : ''}
+                                </p>
+                                <p class="text-xs text-gray-500">${user.email} • Code: ${user.referral_code}</p>
+                            </div>
+                            <div class="flex items-center space-x-4 text-sm">
+                                <span class="text-gray-500">
+                                    <i class="fas fa-users mr-1"></i>${children.length} direct
+                                </span>
+                                <span class="text-indigo-600 font-medium">
+                                    <i class="fas fa-sitemap mr-1"></i>${descendantsCount} total
+                                </span>
+                            </div>
+                        </div>
+                        ${hasChildren ? `
+                            <div class="tree-children tree-line ml-6">
+                                ${children.map(child => buildTreeHtml(child, depth + 1)).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            const treeContainer = document.getElementById('treeView');
+            treeContainer.innerHTML = rootUsers.map(user => buildTreeHtml(user, 0)).join('');
+
+            // Render Members Table
+            const membersTable = document.getElementById('membersTable');
+            membersTable.innerHTML = tenantUsers.map(user => {
+                const parent = user.parent_id ? tenantUsers.find(u => u.id === user.parent_id) : null;
+                const teamSize = tenantUsers.filter(d => d.path.startsWith(user.path + '/') && d.id !== user.id).length;
+                return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                                    <span class="text-indigo-600 font-medium text-sm">${user.name.charAt(0)}</span>
+                                </div>
+                                <div>
+                                    <p class="font-medium text-gray-900 flex items-center">
+                                        ${user.name}
+                                        ${user.is_boss ? '<span class="ml-2 px-2 py-0.5 bg-amber-100 text-amber-700 text-xs rounded-full"><i class="fas fa-crown mr-1"></i>Boss</span>' : ''}
+                                    </p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-gray-600">${user.email}</td>
+                        <td class="px-4 py-3"><code class="bg-gray-100 px-2 py-1 rounded text-sm">${user.referral_code}</code></td>
+                        <td class="px-4 py-3 text-gray-600">${parent ? parent.name : '<span class="text-gray-400">—</span>'}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded-full text-sm font-medium">${teamSize}</span>
+                        </td>
+                        <td class="px-4 py-3 text-gray-500 text-sm">${new Date(user.created_at).toLocaleDateString()}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleNode(btn) {
+            const node = btn.closest('.tree-node');
+            const children = node.querySelector('.tree-children');
+            const icon = btn.querySelector('i');
+            
+            if (children) {
+                children.classList.toggle('hidden');
+                icon.classList.toggle('fa-chevron-down');
+                icon.classList.toggle('fa-chevron-right');
+            }
+        }
+
+        function expandAll() {
+            document.querySelectorAll('.tree-children').forEach(el => el.classList.remove('hidden'));
+            document.querySelectorAll('.tree-node button i').forEach(icon => {
+                icon.classList.remove('fa-chevron-right');
+                icon.classList.add('fa-chevron-down');
+            });
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.tree-children').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tree-node button i').forEach(icon => {
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-right');
+            });
+        }
+
+        function filterTree() {
+            const searchTerm = document.getElementById('treeSearch').value.toLowerCase();
+            document.querySelectorAll('.tree-node').forEach(node => {
+                const name = node.dataset.userName;
+                if (searchTerm === '' || name.includes(searchTerm)) {
+                    node.style.display = '';
+                } else {
+                    node.style.display = 'none';
+                }
+            });
+        }
+
+        function copyReferralLink() {
+            const link = document.getElementById('referralLink');
+            navigator.clipboard.writeText(link.value).then(() => {
+                const feedback = document.getElementById('copyFeedback');
+                feedback.classList.remove('hidden');
+                feedback.classList.add('copy-feedback');
+                
+                setTimeout(() => {
+                    feedback.classList.add('hidden');
+                    feedback.classList.remove('copy-feedback');
+                }, 2000);
+            });
+        }
+
+        async function populateTenantDropdowns() {
+            const registerTenant = document.getElementById('registerTenant');
+            const { data: tenants } = await supabase
+                .from('tenants')
+                .select('*');
+                
+            if (tenants) {
+                registerTenant.innerHTML = tenants.map(t => 
+                    `<option value="${t.id}">${t.name}</option>`
+                ).join('');
+            }
+        }
+
+        // ============ INITIALIZATION ============
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check if user is already logged in
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (session) {
+                const profile = await getUserProfile(session.user.id);
+                if (profile) {
+                    currentUser = profile;
+                    showDashboard();
+                } else {
+                    showTab('login');
+                }
+            } else {
+                showTab('login');
+            }
+
+            // Populate dropdowns
+            await populateTenantDropdowns();
+
+            // Check for referral code in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const refCode = urlParams.get('ref');
+            
+            if (refCode && !session) { // Only show register if not logged in
+                showTab('register');
+                document.getElementById('registerRefCode').value = refCode;
+                
+                const referrer = await getUserByReferralCode(refCode);
+                if (referrer) {
+                    document.getElementById('referralBadge').classList.remove('hidden');
+                    document.getElementById('referrerName').textContent = referrer.name;
+                    
+                    // Wait for dropdown to populate then select
+                    // (In production you'd bind this better)
+                    const tenantSelect = document.getElementById('registerTenant');
+                    tenantSelect.value = referrer.tenant_id;
+                    tenantSelect.disabled = true;
+
+                    // Also show the status
+                    const status = document.getElementById('refCodeStatus');
+                    status.classList.remove('hidden');
+                    status.className = 'text-sm mt-1 text-green-600';
+                    status.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Valid code! You will be referred by ' + referrer.name;
+                }
+            }
+            
+            // Handle Enter key for login
+            document.getElementById('loginEmail').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') login();
+            });
+            document.getElementById('loginPassword').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') login();
+            });
+        });
+    </script>
+</body>
+</html>
